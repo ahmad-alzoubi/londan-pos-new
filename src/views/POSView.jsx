@@ -28,7 +28,7 @@ export const POSView = () => {
     cart, 
     cartSubtotal, 
     cartTotal, 
-    cartDiscount, 
+    currentUser, cartDiscount,
     setCartDiscount, 
     updateCartQty, 
     removeFromCart, 
@@ -76,7 +76,7 @@ export const POSView = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [cart]);
+  }, [cart,cartDiscount,selectedCustomer]);
 
   // Barcode Scanner Form Submit
   const handleBarcodeSubmit = (e) => {
@@ -86,7 +86,7 @@ export const POSView = () => {
     const query = barcodeInput.trim();
     // Find product by barcode or SKU
     const matchedProduct = products.find(
-      (p) => p.barcode === query || p.sku.toLowerCase() === query.toLowerCase()
+      (p) => p.barcode === query || String(p.sku||'').toLowerCase() === query.toLowerCase()
     );
 
     if (matchedProduct) {
@@ -117,8 +117,8 @@ export const POSView = () => {
     const matchesCat = selectedCategory === 'الكل' || p.category === selectedCategory;
     const matchesSearch =
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.barcode?.includes(searchQuery);
+      String(p.sku||'').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(p.barcode??"").includes(searchQuery);
     return matchesCat && matchesSearch;
   });
 
@@ -173,7 +173,7 @@ export const POSView = () => {
 
         {/* Product Cards Grid */}
         <div className="flex-1 overflow-y-auto pr-1">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 gap-3">
+          <div className="catalog grid gap-4">
             {filteredProducts.map((product) => {
               // Calculate total stock across all variants
               const totalStock = product.variants?.reduce((sum, v) => sum + v.stock, 0) || 0;
@@ -182,7 +182,8 @@ export const POSView = () => {
 
               return (
                 <div
-                  key={product.id}
+                  key={product.id} role="button" tabIndex={0}
+                  onKeyDown={e=>{if(e.key==='Enter') setActiveProductForVariant(product)}}
                   onClick={() => setActiveProductForVariant(product)}
                   className={`group relative rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs hover:shadow-lg hover:border-indigo-500/60 transition-all flex flex-col justify-between cursor-pointer select-none ${
                     isOutOfStock ? 'opacity-60' : 'active:scale-98'
@@ -192,6 +193,7 @@ export const POSView = () => {
                   <div className="relative aspect-4/3 w-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                     {product.image ? (
                       <img
+                        onError={e=>{e.currentTarget.src='./app-icon.png';e.currentTarget.className='h-full mx-auto p-6 opacity-40 object-contain'}}
                         src={product.image}
                         alt={product.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -252,13 +254,13 @@ export const POSView = () => {
       </div>
 
       {/* Right Area: POS Cart & Live Bill Panel */}
-      <div className="w-full lg:w-96 bg-white dark:bg-slate-900 flex flex-col border-r border-slate-200 dark:border-slate-800 shadow-xl z-10 shrink-0">
+      <div className="w-full lg:w-[31%] lg:min-w-80 bg-white dark:bg-slate-900 flex flex-col border-r border-slate-200 dark:border-slate-800 shadow-xl z-10 shrink-0">
         {/* Cart Top Bar */}
         <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ShoppingBag className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
             <h3 className="font-black text-sm text-slate-900 dark:text-white">
-              سلة المبيعات الحالية
+              الفاتورة الحالية
             </h3>
             <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
               {cart.reduce((s, i) => s + i.qty, 0)} قطع
@@ -359,13 +361,13 @@ export const POSView = () => {
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-500 flex items-center gap-1">
               <Tag className="w-3.5 h-3.5" />
-              خصم خاص:
+              خصم (حد {currentUser.limit}%)
             </span>
             <div className="flex items-center gap-1">
               <input
                 type="number"
                 min="0"
-                value={cartDiscount || ''}
+                disabled={!currentUser.limit} value={cartDiscount || ''}
                 onChange={(e) => setCartDiscount(Number(e.target.value) || 0)}
                 placeholder="0"
                 className="w-20 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white text-center"

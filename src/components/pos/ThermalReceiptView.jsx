@@ -37,14 +37,12 @@ export const ThermalReceiptView = ({ invoice, isOpen, onClose }) => {
             className="w-[80mm] min-h-[110mm] bg-white text-black p-4 shadow-md font-mono text-[11px] leading-tight select-text"
             dir="rtl"
           >
-            {/* Store Header */}
+            <img src="./app-icon.png" width="54" className="mx-auto" alt="لندن"/>
             <div className="text-center pb-3 border-b border-dashed border-black">
               <h2 className="text-sm font-black tracking-tight font-sans">
                 بوتيك لندن للأزياء
               </h2>
-              <p className="text-[10px] text-gray-700">LONDAN FASHION BOUTIQUE</p>
-              <p className="text-[9px] text-gray-600 mt-1">الرياض - شارع العليا العام</p>
-              <p className="text-[9px] text-gray-600">هاتف: +966 50 123 4567</p>
+              <p className="text-[10px] text-gray-700">LONDON S T-SHIRT</p>
               <div className="mt-1.5 inline-block border border-black px-2 py-0.5 text-[9px] font-bold">
                 فاتورة مبيعات ضريبية مبسطة
               </div>

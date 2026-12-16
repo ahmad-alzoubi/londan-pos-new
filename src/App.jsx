@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import {AccountsView} from './views/AccountsView';
+import React, { useState, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
@@ -16,15 +17,17 @@ import { SuspendedOrdersModal } from './components/pos/SuspendedOrdersModal';
 import { CheckCircle2, AlertCircle, Info } from 'lucide-react';
 
 function AppContent() {
-  const { activeTab, toast, currentUser } = useApp();
+  const { activeTab, can, toast, currentUser } = useApp();
   const [isSuspendedModalOpen, setIsSuspendedModalOpen] = useState(false);
 
+  useEffect(()=>{ if(!currentUser) setIsSuspendedModalOpen(false) },[currentUser]);
   // If user is not logged in, render the login screen
   if (!currentUser) {
     return <LoginScreen />;
   }
 
   const renderActiveView = () => {
+    if (!can(activeTab)) return null;
     switch (activeTab) {
       case 'pos':
         return <POSView />;
@@ -42,6 +45,7 @@ function AppContent() {
         return <CustomersView />;
       case 'expenses':
         return <ExpensesView />;
+      case 'accounts': return <AccountsView/>;
       case 'settings':
         return <SettingsView />;
       default:
@@ -50,30 +54,24 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors selection:bg-indigo-500 selection:text-white">
-      {/* Header */}
-      <Header onOpenSuspendedModal={() => setIsSuspendedModalOpen(true)} />
-
-      {/* Main Body */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Sidebar */}
-        <Sidebar />
-
-        {/* Dynamic View */}
-        <main className="flex-1 flex flex-col overflow-hidden">
+    <div className="shell flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <Sidebar/>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <Header onOpenSuspendedModal={() => setIsSuspendedModalOpen(true)} />
+        <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
           {renderActiveView()}
         </main>
       </div>
 
       {/* Global Suspended Orders Modal */}
       <SuspendedOrdersModal
-        isOpen={isSuspendedModalOpen}
+        isOpen={can('pos') && isSuspendedModalOpen}
         onClose={() => setIsSuspendedModalOpen(false)}
       />
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 left-6 z-50 animate-in slide-in-from-bottom-5 fade-in duration-200">
+        <div className="fixed bottom-6 left-6 z-[999] animate-in slide-in-from-bottom-5 fade-in duration-200">
           <div className={`px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-bold border backdrop-blur-md ${
             toast.type === 'error'
               ? 'bg-rose-600/90 text-white border-rose-500 shadow-rose-600/20'

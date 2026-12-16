@@ -26,7 +26,6 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { INITIAL_PRODUCTS, INITIAL_PARTNERS, INITIAL_INVOICES, INITIAL_CUSTOMERS, INITIAL_EXPENSES } from '../data/initialClothingData';
 
 export const SettingsView = () => {
   const { 
@@ -41,11 +40,7 @@ export const SettingsView = () => {
     syncWithSupabase, 
     isSyncing, 
     lastSyncTime,
-    setProducts,
-    setPartners,
-    setInvoices,
-    setCustomers,
-    setExpenses,
+    restoreBackup, categories, suppliers, suspendedOrders, partnerWithdrawals, cashDrawer,
     products,
     partners,
     invoices,
@@ -70,7 +65,7 @@ export const SettingsView = () => {
     }
     updateAdminCredentials(
       adminEmail,
-      adminPassword || adminCredentials.password,
+      adminPassword,
       adminName
     );
     setAdminPassword('');
@@ -100,6 +95,7 @@ export const SettingsView = () => {
   // Export JSON Backup
   const handleExportBackup = () => {
     const backupData = {
+      categories, suppliers, suspendedOrders, partnerWithdrawals, cashDrawer,
       storeName,
       storePhone,
       storeAddress,
@@ -133,31 +129,12 @@ export const SettingsView = () => {
     reader.onload = (event) => {
       try {
         const imported = JSON.parse(event.target.result);
-        if (imported.products) setProducts(imported.products);
-        if (imported.partners) setPartners(imported.partners);
-        if (imported.invoices) setInvoices(imported.invoices);
-        if (imported.customers) setCustomers(imported.customers);
-        if (imported.expenses) setExpenses(imported.expenses);
-        if (imported.currency) setCurrency(imported.currency);
-
-        showToast('تم استعادة البيانات من النسخة الاحتياطية بنجاح!', 'success');
+        restoreBackup(imported);
       } catch (err) {
         showToast('فشل قراءة ملف النسخة الاحتياطية', 'error');
       }
     };
     reader.readAsText(file);
-  };
-
-  // Reset to Demo Factory State
-  const handleResetFactory = () => {
-    if (confirm('هل أنت متأكد من استعادة بيانات البوتيك الافتراضية؟ سيتم مسح التعديلات المحلية.')) {
-      setProducts(INITIAL_PRODUCTS);
-      setPartners(INITIAL_PARTNERS);
-      setInvoices(INITIAL_INVOICES);
-      setCustomers(INITIAL_CUSTOMERS);
-      setExpenses(INITIAL_EXPENSES);
-      showToast('تمت استعادة البيانات الافتراضية بنجاح', 'info');
-    }
   };
 
   return (
@@ -243,7 +220,7 @@ export const SettingsView = () => {
             </div>
             <div className="text-left">
               <span className="text-slate-400 block text-[10px]">كلمة المرور الحالية:</span>
-              <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400">{adminCredentials.password}</span>
+              <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400">••••••••</span>
             </div>
           </div>
 
@@ -556,18 +533,7 @@ export const SettingsView = () => {
           </label>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
-          <span className="text-xs text-slate-400">
-            استعادة بيانات البوتيك الأصلية والمحاكاة
-          </span>
-          <button
-            onClick={handleResetFactory}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>استعادة البيانات الافتراضية</span>
-          </button>
-        </div>
+
       </div>
 
       {/* Mehwar Company Official Footer Signature */}

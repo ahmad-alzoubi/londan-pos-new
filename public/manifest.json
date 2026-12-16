@@ -7,19 +7,13 @@
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0f172a",
-  "theme_color": "#4f46e5",
+  "theme_color": "#151412",
   "lang": "ar",
   "dir": "rtl",
   "categories": ["business", "finance", "productivity", "utilities"],
   "icons": [
     {
-      "src": "./app-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "./mehwar-logo.png",
+      "src": "./app-icon.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

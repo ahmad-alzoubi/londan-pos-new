@@ -19,7 +19,8 @@ import { useApp } from '../context/AppContext';
 import { CategoriesModal } from '../components/inventory/CategoriesModal';
 
 export const InventoryView = () => {
-  const { products, categories, addProduct, updateProduct, deleteProduct, currency, showToast } = useApp();
+  const [preview,select]=useState(null);
+  const { can, products, categories, addProduct, updateProduct, deleteProduct, currency, showToast } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('الكل');
@@ -78,7 +79,7 @@ export const InventoryView = () => {
       category: product.category,
       sku: product.sku,
       barcode: product.barcode || '',
-      cost: product.cost.toString(),
+      cost: String(product.cost??0),
       price: product.price.toString(),
       minStockAlert: product.minStockAlert || 5,
       image: product.image || '',
@@ -260,7 +261,7 @@ export const InventoryView = () => {
                     <td className="p-3">
                       <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700">
                         {p.image ? (
-                          <img src={p.image} alt={p.name} className="w-full h-full object-cover" />
+                          <img src={p.image} alt=<button className="hover:underline" onClick={()=>select(p)}>{p.name}</button> className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-slate-400">
                             <Shirt className="w-5 h-5" />
@@ -289,7 +290,7 @@ export const InventoryView = () => {
 
                     {/* Cost */}
                     <td className="p-3.5 font-mono text-slate-500">
-                      {p.cost} {currency.symbol}
+                      {can('profit')?p.cost:'—'} {currency.symbol}
                     </td>
 
                     {/* Price */}
@@ -299,7 +300,7 @@ export const InventoryView = () => {
 
                     {/* Margin */}
                     <td className="p-3.5 font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      {profitMargin}%
+                      {can('profit')?profitMargin+'%':'—'}
                     </td>
 
                     {/* Variants pills */}
@@ -366,6 +367,15 @@ export const InventoryView = () => {
         </div>
       </div>
 
+      {preview&&<div className="fixed inset-0 z-40 bg-black/30 flex justify-end" onClick={()=>select(null)}>
+        <section className="paper w-96 overflow-auto" onClick={e=>e.stopPropagation()}>
+          <button onClick={()=>select(null)}>× إغلاق</button>
+          {preview.image&&<img className="w-full h-64 object-contain my-4" src={preview.image} alt={preview.name}/>}
+          <h2>{preview.name}</h2><p>{preview.barcode} • {preview.price} {currency.symbol}</p>
+          {preview.variants?.map((v,i)=><div className="permission" key={i}>{v.color} / {v.size}<b>{v.stock} قطعة</b></div>)}
+          <button className="primary w-full mt-6" onClick={()=>{openEditModal(preview);select(null)}}>تعديل المنتج</button>
+        </section>
+      </div>}
       {/* Add / Edit Product Modal */}
       {isProductModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
@@ -461,7 +471,7 @@ export const InventoryView = () => {
                   />
                 </div>
 
-                <div>
+                <div hidden={!can('profit') && !!editingProduct}>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     سعر التكلفة ({currency.symbol})
                   </label>

@@ -16,7 +16,7 @@ import { useApp } from '../../context/AppContext';
 
 export const CheckoutModal = ({ isOpen, onClose, onPrintReceipt }) => {
   const { 
-    cartTotal, 
+    can, cartTotal,
     currency, 
     customers, 
     selectedCustomer, 
@@ -83,7 +83,7 @@ export const CheckoutModal = ({ isOpen, onClose, onPrintReceipt }) => {
 
       onClose();
 
-      if (autoPrint) {
+      if (autoPrint && can('print')) {
         setTimeout(() => {
           onPrintReceipt(invoice);
         }, 150);
@@ -303,7 +303,7 @@ export const CheckoutModal = ({ isOpen, onClose, onPrintReceipt }) => {
             </button>
 
             <button
-              onClick={() => handleCheckoutSubmit(true)}
+              hidden={!can('print')} onClick={() => handleCheckoutSubmit(true)}
               className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black shadow-lg shadow-emerald-600/25 active:scale-98 transition-all cursor-pointer"
             >
               <Printer className="w-4 h-4" />

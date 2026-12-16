@@ -18,7 +18,7 @@ import { useApp } from '../context/AppContext';
 import { ThermalReceiptView } from '../components/pos/ThermalReceiptView';
 
 export const InvoicesView = () => {
-  const { invoices, currency, processReturnInvoice, deleteInvoice } = useApp();
+  const { can, invoices, currency, processReturnInvoice, deleteInvoice } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -158,7 +158,7 @@ export const InvoicesView = () => {
                     </td>
 
                     <td className="p-3.5 font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      {isReturned ? '0' : `+${(inv.netProfit || 0).toLocaleString()}`} {currency.symbol}
+                      {!can('profit')?'—':isReturned ? '0' : `+${(inv.netProfit || 0).toLocaleString()}`} {currency.symbol}
                     </td>
 
                     <td className="p-3.5">
@@ -179,7 +179,7 @@ export const InvoicesView = () => {
                       <div className="flex items-center justify-center gap-1">
                         {/* Print Receipt */}
                         <button
-                          onClick={() => setInvoiceToPrint(inv)}
+                          hidden={!can('print')} onClick={() => setInvoiceToPrint(inv)}
                           className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                           title="طباعة إيصال الكاشير"
                         >
@@ -196,7 +196,7 @@ export const InvoicesView = () => {
                         </button>
 
                         {/* Return Invoice button */}
-                        {!isReturned && (
+                        {can('cancel') && !isReturned && (
                           <button
                             onClick={() => setReturnInvoiceModal(inv)}
                             className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
@@ -208,7 +208,7 @@ export const InvoicesView = () => {
 
                         {/* Delete Invoice button */}
                         <button
-                          onClick={() => setInvoiceToDelete(inv)}
+                          hidden={!can('cancel')} onClick={() => setInvoiceToDelete(inv)}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
                           title="حذف الفاتورة نهائياً"
                         >
@@ -270,7 +270,7 @@ export const InvoicesView = () => {
                 <div>
                   <span className="text-slate-400 block text-[11px]">صافي أرباح الفاتورة:</span>
                   <span className="font-bold font-mono text-emerald-600">
-                    +{selectedInvoiceForDetail.netProfit} {currency.symbol}
+                    {can('profit')?selectedInvoiceForDetail.netProfit:'—'} {currency.symbol}
                   </span>
                 </div>
               </div>
@@ -331,7 +331,7 @@ export const InvoicesView = () => {
                 إغلاق
               </button>
               <button
-                onClick={() => {
+                hidden={!can('print')} onClick={() => {
                   setInvoiceToPrint(selectedInvoiceForDetail);
                   setSelectedInvoiceForDetail(null);
                 }}

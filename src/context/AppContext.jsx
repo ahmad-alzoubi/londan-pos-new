@@ -1,3 +1,5 @@
+import {useAccess} from './access';
+import {loadStore, STORAGE_KEY, validate} from './store';
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import {
   DEFAULT_CURRENCY,
@@ -15,66 +17,39 @@ import { soundFX } from '../utils/soundEffects';
 
 const AppContext = createContext();
 
-const STORAGE_KEY = 'londan_pos_data_v1';
-const THEME_KEY = 'londan_theme';
-const AUTH_USER_KEY = 'londan_auth_user';
-const ADMIN_CREDENTIALS_KEY = 'londan_admin_creds';
-
-const DEFAULT_ADMIN = {
-  email: 'admin@londan.com',
-  password: 'admin123',
-  name: 'مدير النظام',
-  role: 'admin',
-};
-
+const THEME_KEY='londan_theme';
 export const AppProvider = ({ children }) => {
   // Theme State
   const [theme, setTheme] = useState(() => {
-    return localStorage.getItem(THEME_KEY) || 'dark';
+    return localStorage.getItem(THEME_KEY) || 'light';
   });
 
-  // Admin Credentials & Authentication State
-  const [adminCredentials, setAdminCredentials] = useState(() => {
-    try {
-      const saved = localStorage.getItem(ADMIN_CREDENTIALS_KEY);
-      return saved ? JSON.parse(saved) : DEFAULT_ADMIN;
-    } catch {
-      return DEFAULT_ADMIN;
-    }
-  });
-
-  const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem(AUTH_USER_KEY);
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-
+  const [store] = useState(loadStore);
+  const [failure, setFailure] = useState(store.error);
+  const initial = store.data;
   // Active Navigation Tab
   const [activeTab, setActiveTab] = useState('pos');
 
   // Business Data States (Loaded from LocalStorage or Seed)
-  const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
-  const [products, setProducts] = useState(INITIAL_PRODUCTS);
-  const [categories, setCategories] = useState(INITIAL_CATEGORIES);
-  const [partners, setPartners] = useState(INITIAL_PARTNERS);
-  const [partnerWithdrawals, setPartnerWithdrawals] = useState(INITIAL_PARTNER_WITHDRAWALS);
-  const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
-  const [suppliers, setSuppliers] = useState(INITIAL_SUPPLIERS);
-  const [expenses, setExpenses] = useState(INITIAL_EXPENSES);
-  const [invoices, setInvoices] = useState(INITIAL_INVOICES);
+  const [currency, setCurrency] = useState(initial.currency ?? DEFAULT_CURRENCY);
+  const [products, setProducts] = useState(initial.products ?? INITIAL_PRODUCTS);
+  const [categories, setCategories] = useState(initial.categories ?? INITIAL_CATEGORIES);
+  const [partners, setPartners] = useState(initial.partners ?? INITIAL_PARTNERS);
+  const [partnerWithdrawals, setPartnerWithdrawals] = useState(initial.partnerWithdrawals ?? INITIAL_PARTNER_WITHDRAWALS);
+  const [customers, setCustomers] = useState(initial.customers ?? INITIAL_CUSTOMERS);
+  const [suppliers, setSuppliers] = useState(initial.suppliers ?? INITIAL_SUPPLIERS);
+  const [expenses, setExpenses] = useState(initial.expenses ?? INITIAL_EXPENSES);
+  const [invoices, setInvoices] = useState(initial.invoices ?? INITIAL_INVOICES);
 
   // POS State
   const [cart, setCart] = useState([]);
-  const [suspendedOrders, setSuspendedOrders] = useState([]);
+  const [suspendedOrders, setSuspendedOrders] = useState(initial.suspendedOrders ?? []);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [cartDiscount, setCartDiscount] = useState(0); // discount in amount or percent
   const [lastPrintedInvoice, setLastPrintedInvoice] = useState(null);
 
   // Cash Drawer State
-  const [cashDrawer, setCashDrawer] = useState({
+  const [cashDrawer, setCashDrawer] = useState(initial.cashDrawer ?? {
     isOpen: true,
     openingBalance: 500,
     openedAt: new Date().toISOString(),
@@ -163,32 +138,20 @@ export const AppProvider = ({ children }) => {
     localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
 
-  // Load Persisted Local Storage on Initial Mount
+  // Keep the original snapshot untouched until an actual business edit.
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.products) setProducts(parsed.products);
-        if (parsed.categories) setCategories(parsed.categories);
-        if (parsed.partners) setPartners(parsed.partners);
-        if (parsed.partnerWithdrawals) setPartnerWithdrawals(parsed.partnerWithdrawals);
-        if (parsed.customers) setCustomers(parsed.customers);
-        if (parsed.suppliers) setSuppliers(parsed.suppliers);
-        if (parsed.expenses) setExpenses(parsed.expenses);
-        if (parsed.invoices) setInvoices(parsed.invoices);
-        if (parsed.cashDrawer) setCashDrawer(parsed.cashDrawer);
-        if (parsed.suspendedOrders) setSuspendedOrders(parsed.suspendedOrders);
-      }
-    } catch (e) {
-      console.warn('Failed to load local storage state:', e);
-    }
-  }, []);
-
-  // Persist State to Local Storage
+    const stop = e => {
+      if (!e.key || ['londan_accounts_v2', STORAGE_KEY].includes(e.key))
+        setFailure('تغيّرت البيانات في نافذة أخرى. أعد فتح التطبيق لتحديثها.');
+    };
+    window.addEventListener('storage',stop);
+    return ()=>window.removeEventListener('storage',stop);
+  },[]);
   useEffect(() => {
+    if (failure) return;
     try {
       const stateToSave = {
+        ...initial, currency,
         products,
         categories,
         partners,
@@ -200,11 +163,16 @@ export const AppProvider = ({ children }) => {
         cashDrawer,
         suspendedOrders,
       };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
-    } catch (e) {
-      console.warn('Failed to save to localStorage:', e);
+      const encoded=JSON.stringify(stateToSave);
+      if (store.last===undefined) { store.last=encoded; return; }
+      if (store.last===encoded) return;
+      if (localStorage.getItem(STORAGE_KEY)!==store.raw) throw Error();
+      localStorage.setItem(STORAGE_KEY,encoded);
+      store.last=store.raw=encoded;
+    } catch {
+      setFailure('فشل حفظ آخر تغيير. لا تكرر البيع قبل التحقق من المساحة والسجل. النسخة السابقة محفوظة.');
     }
-  }, [
+  }, [currency,
     products,
     categories,
     partners,
@@ -363,6 +331,8 @@ export const AppProvider = ({ children }) => {
   const restoreOrder = (orderId) => {
     const order = suspendedOrders.find((o) => o.id === orderId);
     if (!order) return;
+    if (order.discount > order.items.reduce((sum,i)=>sum+i.price*i.qty,0)*currentUser.limit/100)
+      return showToast('خصم الفاتورة يتجاوز صلاحيتك','error');
     setCart(order.items);
     setCartDiscount(order.discount || 0);
     setSelectedCustomer(order.customer || null);
@@ -398,11 +368,15 @@ export const AppProvider = ({ children }) => {
     notes = '',
     customCustomerName = null,
   }) => {
-    if (cart.length === 0) return null;
+    if (!can('pos') || !cart.length) return null;
+    if (!Number.isFinite(cartDiscount) || cartDiscount<0 || cartDiscount>cartSubtotal*currentUser.limit/100) {
+      showToast('حد الخصم المسموح '+currentUser.limit+'%','error');
+      return null;
+    }
 
-    const invoiceNumber = `INV-${new Date().getFullYear()}-${(invoices.length + 1)
-      .toString()
-      .padStart(4, '0')}`;
+    const prefix='INV-'+new Date().getFullYear()+'-';
+    const last=invoices.reduce((n,i)=>String(i.id).startsWith(prefix)?Math.max(n,Number(i.id.slice(prefix.length))||0):n,invoices.length);
+    const invoiceNumber=prefix+String(last+1).padStart(4,'0');
 
     const customerObj = selectedCustomer || {
       id: 'cust-1',
@@ -414,7 +388,7 @@ export const AppProvider = ({ children }) => {
       date: new Date().toISOString(),
       customerName: customerObj.name,
       customerId: customerObj.id,
-      cashierName: 'كاشير المحل',
+      cashierName: currentUser.name, cashierId: currentUser.id,
       paymentMethod,
       subtotal: cartSubtotal,
       discount: cartDiscount,
@@ -486,6 +460,7 @@ export const AppProvider = ({ children }) => {
     soundFX.playSuccess();
     clearCart();
 
+    record('بيع '+invoiceNumber+' • '+cartTotal+' '+currency.symbol);
     return newInvoice;
   };
 
@@ -863,87 +838,59 @@ export const AppProvider = ({ children }) => {
   // -------------------------------------------------------------
   // Authentication & Admin Account Management
   // -------------------------------------------------------------
-  const login = (email, password) => {
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPass = password.trim();
-
-    if (
-      (cleanEmail === adminCredentials.email.toLowerCase() || cleanEmail === 'admin') &&
-      cleanPass === adminCredentials.password
-    ) {
-      const user = {
-        email: adminCredentials.email,
-        name: adminCredentials.name,
-        role: 'admin',
-      };
-      setCurrentUser(user);
-      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
-      soundFX.playSuccess();
-      showToast(`مرحباً بك، تم تسجيل دخول ${user.name}`, 'success');
-      return { success: true };
+  const {currentUser,can,authenticate,record,saveAccount,users,activity,signOut}=useAccess(showToast);
+  async function login(...args) {
+    const result=await authenticate(...args);
+    if (result.tab) setActiveTab(result.tab);
+    return result;
+  }
+  function logout() {
+    if (cart.length) {
+      if (!confirm('تعليق الفاتورة الحالية وتبديل الحساب؟')) return;
+      holdOrder();
     }
-
-    if (cleanEmail === 'cashier' && cleanPass === '123') {
-      const user = {
-        email: 'cashier@londan.com',
-        name: 'الكاشير 1',
-        role: 'cashier',
-      };
-      setCurrentUser(user);
-      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
-      soundFX.playSuccess();
-      showToast('تم تسجيل دخول الكاشير', 'success');
-      return { success: true };
-    }
-
-    soundFX.playError();
-    return { success: false, error: 'بيانات الدخول غير صحيحة، يرجى التحقق من البريد وكلمة المرور' };
+    clearCart();
+    setLastPrintedInvoice(null);
+    setToast(null);
+    signOut();
+  }
+  function restoreBackup(data) {
+    if (!can('settings')) return;
+    validate(data);
+    if (!confirm('استبدال البيانات الحالية بمحتويات النسخة المختارة؟')) return;
+    const values={products:setProducts,categories:setCategories,customers:setCustomers,suppliers:setSuppliers,
+      partners:setPartners,partnerWithdrawals:setPartnerWithdrawals,expenses:setExpenses,invoices:setInvoices,
+      cashDrawer:setCashDrawer,suspendedOrders:setSuspendedOrders,currency:setCurrency};
+    for (const [key,set] of Object.entries(values)) if (data[key]!=null) set(data[key]);
+    clearCart();
+    record('استعادة نسخة احتياطية');
+    showToast('تم استيراد النسخة','success');
+  }
+  const guard=(permission,action,label)=>(...args)=>{
+    if (!can(permission) || (permission==='cancel'&&!can('invoices'))) return showToast('غير مصرح بهذه العملية','error');
+    const result=action(...args);
+    if(label && result?.success!==false) record(label);
+    return result;
   };
-
-  const logout = () => {
-    setCurrentUser(null);
-    localStorage.removeItem(AUTH_USER_KEY);
-    showToast('تم تسجيل الخروج بنجاح', 'info');
-  };
-
-  const updateAdminCredentials = (newEmail, newPassword, newName) => {
-    const updated = {
-      ...adminCredentials,
-      email: newEmail.trim() || adminCredentials.email,
-      password: newPassword.trim() || adminCredentials.password,
-      name: newName.trim() || adminCredentials.name,
-    };
-    setAdminCredentials(updated);
-    localStorage.setItem(ADMIN_CREDENTIALS_KEY, JSON.stringify(updated));
-
-    if (currentUser?.role === 'admin') {
-      const updatedUser = { ...currentUser, email: updated.email, name: updated.name };
-      setCurrentUser(updatedUser);
-      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(updatedUser));
-    }
-
-    soundFX.playSuccess();
-    showToast('تم تحديث بيانات حساب الإدارة بنجاح 🔒', 'success');
-  };
-
+  if (failure) return <div role="alert" className="p-10 text-xl">{failure}</div>;
   return (
-    <AppContext.Provider
-      value={{
-        currentUser,
-        adminCredentials,
-        login,
-        logout,
-        updateAdminCredentials,
+    <AppContext.Provider value={{
+        currentUser, login, logout, can, restoreBackup,
+        ...(can('accounts')?{users,activity,saveAccount,adminCredentials:currentUser,
+          updateAdminCredentials:async(email,password,name)=>{
+            try {await saveAccount({...currentUser,email,name},password)}
+            catch(e){showToast(e.message,'error')}
+          }}:{}),
         theme,
         toggleTheme,
         activeTab,
-        setActiveTab,
+        setActiveTab:key=>can(key)?setActiveTab(key):showToast('غير مصرح','error'),
         currency,
-        setCurrency,
+        setCurrency:guard('settings',setCurrency),
         products,
-        setProducts,
+        setProducts:guard('settings',setProducts),
         categories,
-        setCategories,
+        setCategories:guard('settings',setCategories),
         partners,
         partnerWithdrawals,
         customers,
@@ -955,51 +902,54 @@ export const AppProvider = ({ children }) => {
         cartCostTotal,
         cartTotal,
         cartDiscount,
-        setCartDiscount,
+        setCartDiscount:value=>{
+          if (value<0 || value>cartSubtotal*currentUser.limit/100) return showToast('حد الخصم '+currentUser.limit+'%','error');
+          setCartDiscount(value);
+        },
         selectedCustomer,
-        setSelectedCustomer,
+        setSelectedCustomer:guard('pos',setSelectedCustomer),
         suspendedOrders,
         cashDrawer,
-        setCashDrawer,
+        setCashDrawer:guard('settings',setCashDrawer),
         lastPrintedInvoice,
         setLastPrintedInvoice,
         partnerFinancialSummary,
         // POS Actions
-        addToCart,
-        updateCartQty,
-        removeFromCart,
-        clearCart,
-        holdOrder,
-        restoreOrder,
-        deleteSuspendedOrder,
+        addToCart:guard('pos',addToCart),
+        updateCartQty:guard('pos',updateCartQty),
+        removeFromCart:guard('pos',removeFromCart),
+        clearCart:guard('pos',clearCart),
+        holdOrder:guard('pos',holdOrder),
+        restoreOrder:guard('pos',restoreOrder),
+        deleteSuspendedOrder:guard('pos',deleteSuspendedOrder,'حذف فاتورة معلقة'),
         completeCheckout,
-        processReturnInvoice,
-        deleteInvoice,
+        processReturnInvoice:guard('cancel',processReturnInvoice,'إرجاع فاتورة'),
+        deleteInvoice:guard('cancel',deleteInvoice,'حذف فاتورة'),
         // Partners Actions
-        addPartner,
-        updatePartner,
-        deletePartner,
-        recordPartnerWithdrawal,
+        addPartner:guard('partners',addPartner,'إضافة شريك'),
+        updatePartner:guard('partners',updatePartner,'تعديل شريك'),
+        deletePartner:guard('partners',deletePartner,'حذف شريك'),
+        recordPartnerWithdrawal:guard('partners',recordPartnerWithdrawal,'سحب شريك'),
         // Categories Actions
-        addCategory,
-        updateCategory,
-        deleteCategory,
+        addCategory:guard('inventory',addCategory,'إضافة قسم'),
+        updateCategory:guard('inventory',updateCategory,'تعديل قسم'),
+        deleteCategory:guard('inventory',deleteCategory,'حذف قسم'),
         // Products Actions
-        addProduct,
-        updateProduct,
-        deleteProduct,
+        addProduct:guard('inventory',addProduct,'إضافة منتج'),
+        updateProduct:guard('inventory',updateProduct,'تعديل منتج'),
+        deleteProduct:guard('inventory',deleteProduct,'حذف منتج'),
         // Expenses & Customers
-        addExpense,
-        deleteExpense,
-        addCustomer,
-        settleCustomerDebt,
+        addExpense:guard('expenses',addExpense,'مصروف'),
+        deleteExpense:guard('expenses',deleteExpense,'حذف مصروف'),
+        addCustomer:guard('customers',addCustomer,'إضافة عميل'),
+        settleCustomerDebt:guard('customers',settleCustomerDebt,'تحصيل دين'),
         // Offline & Desktop App
         isOnline,
         installPrompt,
         isInstalledApp,
         installPWA,
         // Sync & UI
-        syncWithSupabase,
+        syncWithSupabase:guard('settings',syncWithSupabase),
         isSyncing,
         lastSyncTime,
         toast,

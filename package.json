@@ -1,7 +1,7 @@
 {
   "name": "londan-pos-new",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "برنامج الكاشير والمحاسبة الذكي لبوتيك لندن للأزياء",
   "author": "شركة محور <contact@mehwar.net>",
   "type": "module",

@@ -1,6 +1,22 @@
 const { app, BrowserWindow, Menu, ipcMain } = require('electron');
 const path = require('path');
 
+const fs = require('fs');
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => { mainWindow?.restore(); mainWindow?.focus(); });
+ipcMain.on('backup-v1', (event, raw) => {
+  event.returnValue = false;
+  if (event.sender !== mainWindow?.webContents || typeof raw !== 'string') return;
+  try {
+    const file = path.join(app.getPath('userData'), 'store-before-1.1.json');
+    if (!fs.existsSync(file)) {
+      fs.writeFileSync(file+'.tmp', raw, {flush:true,mode:0o600});
+      fs.renameSync(file+'.tmp',file);
+    }
+    event.returnValue = Array.isArray(JSON.parse(fs.readFileSync(file,'utf8')).products);
+  } catch { event.returnValue = false; }
+});
+
 let mainWindow = null;
 
 function createWindow() {
@@ -11,7 +27,7 @@ function createWindow() {
     minHeight: 700,
     title: 'بوتيك لندن للأزياء | London Fashion POS',
     icon: path.join(__dirname, '../public/app-icon.png'),
-    backgroundColor: '#0f172a',
+    backgroundColor: '#141310',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

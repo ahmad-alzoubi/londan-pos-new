@@ -1,14 +1,14 @@
 // Londan POS - Offline First Service Worker
 // Enables 100% offline operation on Windows, Mac, and Mobile
 
-const CACHE_NAME = 'londan-pos-cache-v1';
+const CACHE_NAME = 'londan-pos-cache-v2';
 
 // Core assets to pre-cache on install
 const PRECACHE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './app-icon.svg',
+  './app-icon.png',
   './mehwar-logo.svg',
   './mehwar-logo.png',
 ];
