@@ -261,7 +261,7 @@ export const InventoryView = () => {
                     <td className="p-3">
                       <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700">
                         {p.image ? (
-                          <img src={p.image} alt=<button className="hover:underline" onClick={()=>select(p)}>{p.name}</button> className="w-full h-full object-cover" />
+                          <img src={p.image} alt={p.name} className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-slate-400">
                             <Shirt className="w-5 h-5" />
@@ -272,7 +272,7 @@ export const InventoryView = () => {
 
                     {/* Name */}
                     <td className="p-3.5 font-bold text-slate-900 dark:text-white">
-                      {p.name}
+                      <button className="hover:underline" onClick={()=>select(p)}>{p.name}</button>
                     </td>
 
                     {/* Category */}
